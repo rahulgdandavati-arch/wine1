@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17251f">
+<title>ShopPOS — Billing</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#f4f6f3;--panel:#fff;--ink:#18251f;--muted:#68766e;--line:#e1e8e2;--green:#176b48;--green2:#e8f4ed;--red:#b83232;--gold:#a66a13}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,Arial,sans-serif}
+header{background:#17251f;color:white;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:800;letter-spacing:.2px}.brand small{display:block;color:#b9c9bf;font-size:11px;font-weight:500}
+header .status{font-size:12px;color:#c9d8ce}
+main{max-width:1450px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(370px,.85fr);gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 3px 12px #15271b08}
+h2{font-size:17px;margin:0 0 14px}h3{font-size:14px;margin:18px 0 9px}
+.muted{color:var(--muted)}.small{font-size:12px}
+input,select,button{font:inherit}input,select{border:1px solid #ccd7ce;border-radius:8px;padding:10px;background:white;color:var(--ink);min-width:0;width:100%}
+button{border:0;border-radius:8px;padding:10px 13px;background:var(--green);color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#edf2ee;color:#26372d;border:1px solid var(--line)}button.danger{background:#fff0ef;color:var(--red);border:1px solid #f0d2cf}button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.row .grow{flex:1}
+.scanbox{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+.scanbox input{font-size:16px;padding:13px}.hint{margin:8px 0 14px;color:var(--muted);font-size:12px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.metric{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:12px}.metric b{display:block;font-size:18px;margin-top:3px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+td input{padding:6px;min-width:54px}.cartwrap{overflow:auto} .carttable{min-width:530px}
+.qty{width:62px}.disc{width:65px}.remove{padding:6px 9px}
+.totalbox{margin-top:14px;background:#f7faf7;border-radius:12px;padding:14px}
+.total-line{display:flex;justify-content:space-between;padding:5px 0}.grand{font-size:22px;font-weight:850;border-top:1px solid var(--line);margin-top:7px;padding-top:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.actions button{flex:1}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.tab{background:#edf2ee;color:#33443a}.tab.active{background:var(--green);color:white}
+.view{display:none}.view.active{display:block}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.formgrid .full{grid-column:1/-1}
+.list{max-height:330px;overflow:auto}.pill{display:inline-block;padding:3px 7px;border-radius:99px;background:var(--green2);color:var(--green);font-size:11px}
+.notice{padding:10px 12px;background:#fff8e9;border:1px solid #f0dfb8;border-radius:9px;color:#765116;font-size:12px;margin:10px 0}
+#cameraBox{display:none;margin-top:10px}video{width:100%;max-height:280px;background:#111;border-radius:10px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:12px 16px 25px}
+@media(max-width:900px){main{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){header{padding:13px}.metrics{grid-template-columns:1fr 1fr}.scanbox{grid-template-columns:1fr auto}.scanbox button:last-child{grid-column:1/-1}.panel{padding:13px}.formgrid{grid-template-columns:1fr}}
+@media print{body{background:white}header,.no-print,#tabs,#rightPanel,footer{display:none!important}main{display:block;margin:0;padding:0}#leftPanel{display:block!important;border:0;box-shadow:none;padding:0}.view{display:none!important}#billingView{display:block!important}#billingView>*:not(#receiptArea){display:none!important}#receiptArea{display:block!important}.receipt-head{text-align:center}.receipt-table{font-size:12px}.receipt-table th,.receipt-table td{padding:6px 3px}.receipt-foot{margin-top:15px;text-align:center}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">ShopPOS <small>Barcode billing • Local-first point of sale</small></div>
+ <div class="status" id="connectionStatus">● Offline-ready · Local storage</div>
+</header>
+<main>
+<section class="panel" id="leftPanel">
+ <div class="tabs no-print" id="tabs">
+  <button class="tab active" data-view="billingView">Billing</button>
+  <button class="tab" data-view="productsView">Products</button>
+  <button class="tab" data-view="historyView">Sales history</button>
+  <button class="tab" data-view="settingsView">Settings & sync</button>
+ </div>
+
+ <div class="view active" id="billingView">
+  <h2>New customer bill</h2>
+  <div class="scanbox no-print">
+   <input id="barcodeInput" placeholder="Scan barcode or type barcode…" autocomplete="off" autofocus>
+   <button id="addBarcode">Add item</button>
+   <button class="secondary" id="cameraButton">Use camera</button>
+  </div>
+  <div class="hint no-print">USB scanners usually type the barcode and press Enter. Camera scanning requires browser permission and HTTPS or localhost.</div>
+  <div id="cameraBox" class="no-print"><video id="cameraVideo" playsinline></video><div class="row" style="margin-top:7px"><span class="muted small grow" id="cameraMessage">Point the camera at a barcode.</span><button class="secondary" id="stopCamera">Stop camera</button></div></div>
+  <div class="row no-print" style="margin:10px 0"><input id="customerName" placeholder="Customer name (optional)"><input id="billNote" placeholder="Bill note (optional)"></div>
+  <div class="cartwrap">
+   <table class="carttable"><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Disc %</th><th>Amount</th><th></th></tr></thead><tbody id="cartRows"><tr><td colspan="6" class="muted">No items scanned yet.</td></tr></tbody></table>
+  </div>
+  <div class="totalbox">
+   <div class="total-line"><span>Subtotal</span><b id="subtotal">₹0.00</b></div>
+   <div class="total-line"><span>Item discounts</span><b id="discountTotal">−₹0.00</b></div>
+   <div class="total-line"><span>Bill-level discount (%)</span><input id="billDiscount" type="number" min="0" max="100" value="0" style="width:85px;padding:5px;text-align:right"></div>
+   <div class="total-line"><span>Bill discount amount</span><b id="billDiscountAmount">−₹0.00</b></div>
+   <div class="total-line grand"><span>Payable total</span><span id="grandTotal">₹0.00</span></div>
+  </div>
+  <div class="actions no-print">
+   <button id="completeSale">Complete sale & save</button>
+   <button class="secondary" id="clearCart">Clear bill</button>
+  </div>
+  <div class="notice no-print">Discounts are editable in this demo. In a real shop, restrict discount access to authorised staff and configure billing/tax rules with the owner and accountant.</div>
+  <div id="receiptArea" style="display:none"></div>
+ </div>
+
+ <div class="view" id="productsView">
+  <h2>Product catalogue</h2>
+  <p class="muted small">Add each product using the exact barcode printed on its pack. Sample products are only for testing.</p>
+  <form id="productForm" class="formgrid no-print">
+   <input id="pBarcode" placeholder="Barcode" required>
+   <input id="pName" placeholder="Product name" required>
+   <input id="pPrice" type="number" min="0.01" step="0.01" placeholder="Selling price ₹" required>
+   <input id="pStock" type="number" min="0" step="1" placeholder="Stock quantity (optional)">
+   <button class="full" type="submit">Save product</button>
+  </form>
+  <div class="row no-print" style="margin:12px 0"><input id="productSearch" placeholder="Search name or barcode"><button class="secondary" id="exportProducts">Export CSV</button></div>
+  <div class="list"><table><thead><tr><th>Barcode</th><th>Product</th><th>Price</th><th>Stock</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div>
+ </div>
+
+ <div class="view" id="historyView">
+  <h2>Saved sales</h2>
+  <div class="row no-print"><input id="salesSearch" placeholder="Search bill number or customer"><button class="secondary" id="exportSales">Export CSV</button></div>
+  <div class="metrics"><div class="metric"><span class="muted small">Bills saved</span><b id="salesCount">0</b></div><div class="metric"><span class="muted small">Total sales</span><b id="salesSum">₹0</b></div><div class="metric"><span class="muted small">Today</span><b id="todaySum">₹0</b></div></div>
+  <div class="list"><table><thead><tr><th>Bill</th><th>Date</th><th>Customer</th><th>Payable</th><th></th></tr></thead><tbody id="salesRows"></tbody></table></div>
+ </div>
+
+ <div class="view" id="settingsView">
+  <h2>Settings & backup</h2>
+  <h3>Shop details for receipts</h3>
+  <form id="shopForm" class="formgrid no-print">
+   <input id="shopName" placeholder="Shop name">
+   <input id="shopPhone" placeholder="Phone number">
+   <input id="shopAddress" class="full" placeholder="Shop address">
+   <button class="full">Save shop details</button>
+  </form>
+  <h3>Local backup</h3>
+  <p class="muted small">Export products and sales as a JSON backup. Keep copies somewhere safe. Import restores/merges records.</p>
+  <div class="actions no-print"><button id="backupBtn">Download backup</button><button class="secondary" id="restoreBtn">Import backup</button><input type="file" id="restoreFile" accept="application/json" hidden></div>
+  <h3>Optional online sync (Supabase)</h3>
+  <p class="muted small">The app works offline on this device. Configure Supabase to sync products and sales between devices. Create a Supabase project, run the included <b>supabase-schema.sql</b>, then enter your project URL and anon/publishable key.</p>
+  <form id="cloudForm" class="formgrid no-print">
+   <input id="supabaseUrl" class="full" placeholder="https://your-project.supabase.co">
+   <input id="supabaseKey" class="full" placeholder="Supabase anon / publishable key">
+   <input id="cloudEmail" type="email" placeholder="Account email">
+   <input id="cloudPassword" type="password" placeholder="Password">
+   <button type="button" id="cloudSignUp" class="secondary">Create account</button>
+   <button type="button" id="cloudSignIn">Sign in</button>
+   <button type="button" id="cloudSync" class="full">Sync now</button>
+   <button type="button" id="cloudSignOut" class="secondary full">Sign out</button>
+  </form>
+  <p class="small muted" id="cloudMessage">Not connected. Local billing continues to work.</p>
+  <div class="notice">Use a unique staff account. Never share your Supabase service-role key in this website. Only the public anon/publishable key belongs here. Configure backups and test restore before using for live billing.</div>
+ </div>
+</section>
+
+<section class="panel" id="rightPanel">
+ <h2>Quick guide</h2>
+ <div class="metrics">
+  <div class="metric"><span class="muted small">Products</span><b id="productCount">0</b></div>
+  <div class="metric"><span class="muted small">Items in bill</span><b id="cartCount">0</b></div>
+  <div class="metric"><span class="muted small">Storage</span><b>Local</b></div>
+ </div>
+ <h3>How to bill</h3>
+ <ol class="muted">
+  <li>Register products and their actual barcode numbers in Products.</li>
+  <li>Open Billing and click the barcode field.</li>
+  <li>Scan with a USB scanner, or use the camera scanner.</li>
+  <li>Change quantity and apply only an authorised discount.</li>
+  <li>Complete sale to save it, then print the receipt.</li>
+ </ol>
+ <h3>Test barcode examples</h3>
+ <p class="small muted">These are fake demo barcodes, not real product identifiers.</p>
+ <div class="row"><code>890100000001</code><button class="secondary" data-demo="890100000001">Add</button></div>
+ <div class="row"><code>890100000002</code><button class="secondary" data-demo="890100000002">Add</button></div>
+ <div class="row"><code>890100000003</code><button class="secondary" data-demo="890100000003">Add</button></div>
+ <h3>Important before live use</h3>
+ <ul class="muted small">
+  <li>Replace demo items with the shop's real product catalogue and prices.</li>
+  <li>Confirm local excise, invoicing, tax and record-keeping requirements with the shop owner/accountant.</li>
+  <li>Use a dedicated computer, restricted staff access and regular backups.</li>
+  <li>This starter is not a certified tax-compliance or excise-management system.</li>
+ </ul>
+</section>
+</main>
+<footer>ShopPOS starter · Local-first prototype · Test with sample data before real transactions</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</body>
+</html>
